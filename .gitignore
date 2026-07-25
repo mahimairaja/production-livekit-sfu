@@ -218,5 +218,8 @@ __marimo__/
 .streamlit/secrets.toml
 live/
 
-# Personal deploy scratch: real command log with credentials, never publish.
-docs/commands.md
+# The repo tracks only infrastructure config (the docs/*.yaml files).
+# Guidance and notes live locally; the writeup goes to the blog, not the repo.
+docs/*.md
+/CLAUDE.md
+/README.md
