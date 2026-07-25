@@ -1,0 +1,16 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: livekit-turn-tls
+  namespace: livekit
+spec:
+  secretName: livekit-turn-tls # must match livekit.turn.secretName in values.yaml
+  issuerRef:
+    # The Cloudflare DNS01 issuer. This cert MUST be issued via DNS01: the TURN
+    # load balancer exposes 443 only, so HTTP01 could never answer. DNS01 also
+    # lets this cert issue BEFORE the TURN LB exists, which matters because the
+    # LiveKit pod mounts this secret and sits in ContainerCreating without it.
+    name: letsencrypt-prod
+    kind: ClusterIssuer
+  dnsNames:
+    - turn.example.com # your TURN domain

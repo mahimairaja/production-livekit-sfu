@@ -1,0 +1,41 @@
+# One ClusterIssuer, DNS01 via Cloudflare, serving BOTH certs (signal + TURN).
+#
+# Why DNS01 for everything, rather than HTTP01 for signal and DNS01 for TURN:
+#   - TURN can ONLY ever use DNS01. Its load balancer exposes 443 (port 443 ->
+#     targetPort 5349) and nothing on 80, so an HTTP01 challenge for the TURN
+#     domain can never be answered, and would fail every renewal at ~day 60.
+#   - DNS01 needs no load balancer and no port 80, so it validates by writing a
+#     TXT record regardless of where (or whether) the A record points. That lets
+#     both certs issue independently of install order: no cert/LB/install deadlock.
+#   - One mechanism, one token, one issuer is simpler than mixing solvers.
+#
+# This assumes the domain's zone is hosted on Cloudflare. The token needs TWO
+# permissions, and the second is the one everyone forgets:
+#   Zone : DNS  : Edit   (create/delete the _acme-challenge TXT records)
+#   Zone : Zone : Read   (find the zone; without it the challenge fails at runtime)
+# Scope it to the single zone (Zone Resources: Include > Specific zone).
+#
+# Create the token secret in the cert-manager namespace (a ClusterIssuer reads
+# its secrets from the cert-manager install namespace, not your app namespace).
+# The key name must be exactly api-token:
+#   kubectl create secret generic cloudflare-api-token-secret -n cert-manager \
+#     --from-literal=api-token='<cloudflare-token>'
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt-prod
+spec:
+  acme:
+    email: you@example.com # Let's Encrypt contact, NOT a Cloudflare credential
+    server: https://acme-v02.api.letsencrypt.org/directory
+    privateKeySecretRef:
+      name: letsencrypt-prod-private-key
+    solvers:
+      # No selector: one bare dns01 solver matches every domain on every
+      # Certificate that names this issuer, as long as all are Cloudflare-hosted.
+      - dns01:
+          cloudflare:
+            apiTokenSecretRef:
+              name: cloudflare-api-token-secret
+              key: api-token
